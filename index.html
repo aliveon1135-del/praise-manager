@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>찬양 인도 매니저</title>
+    <!-- 고딕체 Pretendard 폰트 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 10px;
+        }
+        /* 관리자 요소 제어용 클래스 */
+        .admin-only {
+            display: none !important;
+        }
+        body.admin-mode .admin-only {
+            display: block !important;
+        }
+        body.admin-mode .admin-only-inline {
+            display: inline-flex !important;
+        }
+        .admin-only-inline {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <!-- 상단 네비게이션 바 -->
+    <header class="bg-[#1e293b]/90 border-b border-slate-700/50 sticky top-0 z-50 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            
+            <div class="flex items-center gap-2.5">
+                <!-- 🖼️ 로고 노출 영역 (이미지 우선, 없을 시 기본 텍스트) -->
+                <div id="logo-container" class="flex items-center">
+                    <span id="app-logo-text" class="text-xl">⛪</span>
+                    <img id="app-logo-img" class="h-8 w-auto object-contain hidden" alt="Logo">
+                </div>
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span id="app-title" class="font-bold text-lg tracking-tight text-white">찬양 인도 매니저</span>
+                        <button onclick="openHeaderEditModal()" class="admin-only-inline text-[10px] text-slate-400 hover:text-[#38bdf8] bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700 transition">
+                            ✏️ 설정
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <!-- 🔮 다음 주 인도자 자동 알림 뱃지 -->
+                <div id="next-leader-badge" class="hidden md:flex items-center gap-1.5 text-xs font-semibold text-amber-400 bg-amber-950/40 border border-amber-900/50 px-3 py-1.5 rounded-full">
+                    <span>🔮 다음 주 인도자:</span> <strong id="next-leader-name">-</strong>
+                </div>
+                <!-- 🔐 모드 표시 및 스위치 -->
+                <div id="mode-badge" class="text-xs font-semibold text-slate-400 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full">
+                    👥 게스트 모드 (조회 전용)
+                </div>
+                <button id="auth-btn" onclick="toggleAuth()" class="text-xs font-bold px-3.5 py-1.5 rounded-xl border transition active:scale-95 bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200">
+                    🔑 관리자 로그인
+                </button>
+            </div>
+        </div>
+        <!-- 모바일용 다음 주 인도자 표시 바 -->
+        <div id="next-leader-badge-mobile" class="md:hidden bg-amber-950/30 border-t border-b border-amber-900/30 px-4 py-1.5 text-center text-xs text-amber-400 font-medium flex items-center justify-center gap-1">
+            <span>🔮 다음 주 인도자:</span> <strong id="next-leader-name-mobile">-</strong>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- 왼쪽 세션 (5칸): 곡 DB, 악보 스마트 뷰어, 달력 일정표 -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+            
+<!-- 🎶 찬양 곡 리스트 (검색창 추가됨) -->
+<div class="bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+    <div class="flex justify-between items-center mb-5">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span>🎶</span> 찬양 곡 리스트
+        </h2>
+        <span id="song-count" class="text-xs bg-[#38bdf8]/10 text-[#38bdf8] font-bold px-2.5 py-1 rounded-full border border-[#38bdf8]/20">0곡</span>
+    </div>
+
+    <!-- 🔍 검색창 추가 -->
+    <div class="mb-4">
+        <input type="text" id="song-search" onkeyup="renderSongs()" placeholder="🔍 곡 제목으로 검색..." class="w-full px-4 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+    </div>
+
+    <!-- 곡 리스트 출력 -->
+    <div id="song-list" class="space-y-3 max-h-[350px] overflow-y-auto pr-1 mb-6">
+        <!-- 스크립트에서 렌더링 -->
+    </div>
+    
+    <!-- 곡 등록 폼 (관리자 전용) -->
+    <div class="admin-only border-t border-slate-700/60 pt-5">
+        <!-- ... 기존 내용 동일 ... -->
+    </div>
+</div>
+            <div class="bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+                <div class="flex justify-between items-center mb-5">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <span>🎶</span> 찬양 곡 리스트
+                    </h2>
+                    <span id="song-count" class="text-xs bg-[#38bdf8]/10 text-[#38bdf8] font-bold px-2.5 py-1 rounded-full border border-[#38bdf8]/20">0곡</span>
+                </div>
+
+                <!-- 곡 리스트 출력 -->
+                <div id="song-list" class="space-y-3 max-h-[350px] overflow-y-auto pr-1 mb-6">
+                    <!-- 스크립트에서 렌더링 -->
+                </div>
+                
+                <!-- 곡 등록 폼 (관리자 전용) -->
+                <div class="admin-only border-t border-slate-700/60 pt-5">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">새 찬양 등록 (관리자 전용)</h3>
+                    <div class="space-y-2.5">
+                        <input id="song-title" type="text" placeholder="곡 제목을 입력하세요" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <input id="song-key" type="text" placeholder="Key (예: A, G, D)" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+                            <input id="song-tempo" type="text" placeholder="템포 (예: 느림, 빠름)" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+                        </div>
+                        <input id="song-link" type="text" placeholder="유튜브 영상 링크 URL" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+                        
+                        <div class="flex flex-col gap-1.5">
+                            <label class="text-[11px] font-bold text-slate-400 ml-1">악보 파일 첨부 (이미지 파일)</label>
+                            <input id="song-file" type="file" accept="image/*" class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700 cursor-pointer">
+                        </div>
+                        
+                        <button onclick="addSong()" class="w-full bg-[#38bdf8] text-slate-950 py-2.5 rounded-xl text-sm font-bold hover:bg-[#7dd3fc] transition active:scale-[0.98]">
+                            데이터베이스에 저장
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 📄 콘티 일정별 악보 뷰어 -->
+            <div class="bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+                <div class="flex flex-col gap-3 mb-4">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <span>📄</span> 콘티 일정별 악보 뷰어
+                    </h2>
+                    <div>
+                        <select id="viewer-setlist-select" onchange="loadSetlistSheets(this.value)" class="bg-slate-900 border border-slate-700 text-xs text-white px-3 py-2.5 rounded-xl focus:outline-none focus:border-[#38bdf8] w-full">
+                            <option value="">예배 일정 선택</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="viewer-tabs" class="flex gap-1.5 overflow-x-auto pb-3 mb-3 border-b border-slate-700/40 hidden">
+                    <!-- 스크립트에서 자동 생성됨 -->
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-300 p-4 min-h-[350px] flex flex-col items-center justify-center relative overflow-hidden">
+                    <div id="viewer-display" class="w-full flex flex-col items-center justify-center">
+                        <p class="text-slate-400 text-xs text-center py-16">위의 [예배 일정 선택] 박스나 하단의 달력에서 날짜를 고르시면,<br>그날 콘티의 찬양 악보를 한 번에 넘겨보실 수 있습니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 🗓️ 찬양 일정표 (캘린더 뷰 - 악보 뷰어 하단으로 이동!) -->
+            <div class="bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <span>🗓️</span> 찬양 일정표 (달력)
+                    </h2>
+                    <!-- 달력 이전/다음 달 이동 제어 -->
+                    <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">
+                        <button onclick="changeMonth(-1)" class="text-xs text-slate-300 hover:text-white px-1.5 font-bold">&lt;</button>
+                        <span id="calendar-month-title" class="text-xs font-bold text-white tracking-wider">2026.07</span>
+                        <button onclick="changeMonth(1)" class="text-xs text-slate-300 hover:text-white px-1.5 font-bold">&gt;</button>
+                    </div>
+                </div>
+                
+                <!-- 달력 격자 그리드 -->
+                <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-slate-400 mb-2">
+                    <div class="text-red-400">일</div>
+                    <div>월</div>
+                    <div>화</div>
+                    <div>수</div>
+                    <div>목</div>
+                    <div>금</div>
+                    <div class="text-blue-400">토</div>
+                </div>
+                <div id="calendar-days" class="grid grid-cols-7 gap-1.5">
+                    <!-- 달력 일자 렌더링 -->
+                </div>
+                <div class="mt-3 text-[10px] text-slate-400 flex items-center justify-end gap-1.5">
+                    <span class="inline-block w-2.5 h-2.5 bg-blue-500 rounded-full"></span>
+                    <span>예배/콘티 일정이 등록된 날짜 (클릭 시 자동 악보 연동)</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 오른쪽 세션 (7칸): 콘티 작성, 히스토리 관리 -->
+        <section class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- 📅 새 예배 콘티 짜기 (관리자 전용) -->
+            <div class="admin-only bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+                <h2 class="text-base font-bold text-white flex items-center gap-2 mb-4">
+                    <span>📅</span> 새 예배 콘티 짜기 (관리자 전용)
+                </h2>
+                <div class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[11px] font-bold text-slate-400 ml-1">예배 날짜</label>
+                            <input id="set-date" type="date" class="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-[#38bdf8] transition-all">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[11px] font-bold text-slate-400 ml-1">찬양 인도자</label>
+                            <input id="set-leader" type="text" placeholder="인도자 이름" class="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-bold text-slate-400 ml-1">곡 순서 지정 (왼쪽 ID 입력, 쉼표 구분)</label>
+                        <input id="set-songs" type="text" placeholder="예: 1, 2, 3" class="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-bold text-slate-400 ml-1">세션/싱어 전달 및 메모사항</label>
+                        <textarea id="set-memo" placeholder="전달할 멘트나 송폼 조율 사항을 입력하세요" class="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm h-16 resize-none text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all"></textarea>
+                    </div>
+                    <button onclick="addSetlist()" class="w-full bg-[#10b981] hover:bg-[#34d399] text-slate-950 py-2 rounded-xl text-sm font-bold transition active:scale-[0.98]">
+                        콘티 등록하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 🔥 다가오는(최신) 찬양 콘티 -->
+            <div class="bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+                <h2 class="text-base font-bold text-[#38bdf8] flex items-center gap-2 mb-4">
+                    <span>🌟</span> 다가오는 예배 찬양 콘티
+                </h2>
+                <div id="latest-setlist-container">
+                    <!-- 스크립트에서 최신 1개 상세 렌더링 -->
+                </div>
+            </div>
+
+<!-- 🗂️ 이전 찬양 콘티 목록 -->
+<div class="bg-[#1e293b] rounded-2xl border border-slate-700/40 p-6 shadow-xl">
+    <div class="flex justify-between items-center mb-4">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span>🗂️</span> 찬양 콘티 히스토리 (전체 목록)
+        </h2>
+    </div>
+
+    <!-- 🔍 히스토리 전용 검색창 -->
+    <div class="mb-4">
+        <input type="text" id="history-search" onkeyup="renderSetlists()" placeholder="🔍 날짜(YYYY-MM-DD) 또는 인도자로 검색..." class="w-full px-4 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38bdf8] transition-all">
+    </div>
+
+    <div id="setlist-history-list" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+        <!-- 스크립트에서 렌더링 -->
+    </div>
+</div>
+       
+ </section>
+
+    </main>
+
+    <!-- 팝업 모달창 (곡 수정 폼 - 관리자 전용) -->
+    <div id="edit-modal" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-[#1e293b] border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                <span>✏️</span> 찬양 정보 수정
+            </h3>
+            <input type="hidden" id="edit-song-id">
+            <div class="space-y-4 text-slate-300">
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400 font-semibold">찬양 제목</label>
+                    <input id="edit-song-title" type="text" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-[#38bdf8]">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs text-slate-400 font-semibold">Key</label>
+                        <input id="edit-song-key" type="text" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-[#38bdf8]">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs text-slate-400 font-semibold">템포</label>
+                        <input id="edit-song-tempo" type="text" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-[#38bdf8]">
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400 font-semibold">유튜브 음원/영상 주소 (URL)</label>
+                    <input id="edit-song-link" type="text" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-[#38bdf8]">
+                </div>
+                <div class="flex flex-col gap-1 border-t border-slate-700/60 pt-3">
+                    <label class="text-xs text-slate-400 font-semibold">새로운 악보 이미지 파일로 변경</label>
+                    <input id="edit-song-file" type="file" accept="image/*" class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700 cursor-pointer">
+                    <div id="edit-file-status" class="mt-2 text-xs flex justify-between items-center bg-slate-800/40 p-2 rounded-lg border border-slate-700/30 hidden">
+                        <span class="text-emerald-400 font-semibold">📄 등록된 악보 이미지 존재함</span>
+                        <button type="button" onclick="deleteOnlySheet()" class="text-[10px] bg-red-950 text-red-400 border border-red-900/50 px-2 py-1 rounded hover:bg-red-900 hover:text-white transition">악보 파일만 삭제</button>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-2.5">
+                <button onclick="closeEditModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-300 transition">취소</button>
+                <button onclick="saveSongEdit()" class="px-4 py-2.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 rounded-xl text-xs font-bold transition">저장하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🏷️ 헤더 제목 및 로고 이미지 수정 팝업 모달창 -->
+    <div id="header-edit-modal" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-[#1e293b] border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
+                <span>⚙️</span> 서비스 이름 및 로고 설정
+            </h3>
+            <div class="space-y-4">
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs text-slate-400 font-semibold">로고 이미지 등록</label>
+                    <input id="input-logo-file" type="file" accept="image/*" class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700 cursor-pointer">
+                    <p class="text-[10px] text-slate-500">※ 등록 시 기존 이모지 로고(⛪) 대신 업로드한 이미지가 노출됩니다.</p>
+                    <button type="button" onclick="resetLogoImage()" class="mt-1 text-left text-[10px] text-red-400 hover:underline">⚠️ 등록된 이미지 로고 삭제 (기본 이모지로 되돌리기)</button>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400 font-semibold">서비스 타이틀 제목</label>
+                    <input id="input-title" type="text" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-[#38bdf8]">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-2.5">
+                <button onclick="closeHeaderEditModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-300 transition">취소</button>
+                <button onclick="saveHeaderSettings()" class="px-4 py-2.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 rounded-xl text-xs font-bold transition">적용하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 푸터 -->
+    <footer class="bg-[#0f172a] border-t border-slate-850 py-6 text-center text-xs text-slate-500">
+        <p>© 2026 찬양 인도 매니저. All rights reserved.</p>
+    </footer>
+
+    <script>
+        let db;
+        let isAdmin = false; // 기본 권한 모드: 게스트
+
+        // 달력 표시용 년/월 데이터
+        let currentYear = 2026;
+        let currentMonth = 6; // 0=1월, 6=7월 (기본값 설정)
+
+        const request = indexedDB.open("PraiseSheetsDB", 1);
+        request.onupgradeneeded = function(e) {
+            db = e.target.result;
+            if (!db.objectStoreNames.contains("sheets")) {
+                db.createObjectStore("sheets", { keyPath: "id" });
+            }
+        };
+        request.onsuccess = function(e) {
+            db = e.target.result;
+            initAdminPassword(); // 보안 잠금 설정 초기화
+            initHeaderSettings(); 
+            initCalendarDate();
+            renderAll();
+        };
+
+        // 로컬 데이터 관리
+        let songs = JSON.parse(localStorage.getItem('praise_songs_v7')) || [
+            { id: 1, title: '원하고 바라고 기도합니다', key: 'F', tempo: '느림', link: 'https://www.youtube.com/watch?v=R23E1pZlyDk', hasSheet: false },
+            { id: 2, title: '무덤에 머물러', key: 'A', tempo: '빠름', link: 'https://www.youtube.com/watch?v=FjI8_rD3qf0', hasSheet: false },
+            { id: 3, title: '내 모습 이대로', key: 'D', tempo: '느림', link: 'https://www.youtube.com/watch?v=Xh0lD-8zK5U', hasSheet: false }
+        ];
+        let setlists = JSON.parse(localStorage.getItem('praise_sets_v7')) || [
+            { id: 1, date: '2026-07-19', songs: [1, 2], leader: '김인도', memo: '직접 촬영하거나 다운로드한 악보 파일을 왼쪽 등록창에서 올려 연동해 보세요!' }
+        ];
+
+        /* --- [🔒 관리자 인증 기능] --- */
+        function initAdminPassword() {
+            if (!localStorage.getItem('admin_master_password')) {
+                let initPW = '';
+                while (!initPW.trim()) {
+                    initPW = prompt("🔒 [최초 관리 설정] 사용할 관리자 비밀번호를 등록해 주세요. (게스트는 이 번호를 알지 못하면 수정할 수 없습니다.)");
+                    if (initPW === null) {
+                        initPW = '1234';
+                        alert("기본 비밀번호가 '1234'로 설정되었습니다. 비밀번호는 언제든 변경할 수 있습니다.");
+                    }
+                }
+                localStorage.setItem('admin_master_password', initPW.trim());
+            }
+            updateAuthUI();
+        }
+
+        function toggleAuth() {
+            if (isAdmin) {
+                isAdmin = false;
+                alert("게스트 모드로 전환되었습니다.");
+                updateAuthUI();
+            } else {
+                const inputPW = prompt("🔑 관리자 비밀번호를 입력해 주세요.");
+                const masterPW = localStorage.getItem('admin_master_password');
+                
+                if (inputPW === masterPW) {
+                    isAdmin = true;
+                    alert("🔓 관리자 인증 성공! 모든 수정 권한이 활성화됩니다.");
+                    updateAuthUI();
+                } else if (inputPW !== null) {
+                    alert("❌ 비밀번호가 틀렸습니다. 게스트 모드를 유지합니다.");
+                }
+            }
+        }
+
+        function updateAuthUI() {
+            const body = document.body;
+            const badge = document.getElementById('mode-badge');
+            const authBtn = document.getElementById('auth-btn');
+
+            if (isAdmin) {
+                body.classList.add('admin-mode');
+                badge.innerText = "👑 관리자 모드 작동 중";
+                badge.className = "text-xs font-semibold text-emerald-400 bg-emerald-950/40 border border-emerald-800/50 px-3 py-1.5 rounded-full";
+                authBtn.innerText = "🔒 관리자 로그아웃";
+                authBtn.className = "text-xs font-bold px-3.5 py-1.5 rounded-xl border transition active:scale-95 bg-emerald-900/40 hover:bg-emerald-900/60 border-emerald-800 text-emerald-200";
+            } else {
+                body.classList.remove('admin-mode');
+                badge.innerText = "👥 게스트 모드 (조회 전용)";
+                badge.className = "text-xs font-semibold text-slate-400 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full";
+                authBtn.innerText = "🔑 관리자 로그인";
+                authBtn.className = "text-xs font-bold px-3.5 py-1.5 rounded-xl border transition active:scale-95 bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200";
+            }
+
+            renderSongs();
+            renderSetlists();
+        }
+
+        /* --- [🖼️ 헤더 로고 이미지 및 타이틀 제어] --- */
+        function initHeaderSettings() {
+            const savedTitle = localStorage.getItem('app-title') || '찬양 인도 매니저';
+            const savedLogoImg = localStorage.getItem('app-logo-image'); // Base64로 저장된 파일
+            
+            document.getElementById('app-title').innerText = savedTitle;
+            document.title = savedTitle;
+
+            const logoText = document.getElementById('app-logo-text');
+            const logoImg = document.getElementById('app-logo-img');
+
+            if (savedLogoImg) {
+                logoImg.src = savedLogoImg;
+                logoImg.classList.remove('hidden');
+                logoText.classList.add('hidden');
+            } else {
+                logoImg.classList.add('hidden');
+                logoText.classList.remove('hidden');
+            }
+        }
+
+        function openHeaderEditModal() {
+            if(!isAdmin) return;
+            document.getElementById('input-title').value = document.getElementById('app-title').innerText;
+            document.getElementById('input-logo-file').value = '';
+            document.getElementById('header-edit-modal').classList.remove('hidden');
+        }
+
+        function closeHeaderEditModal() {
+            document.getElementById('header-edit-modal').classList.add('hidden');
+        }
+
+        function saveHeaderSettings() {
+            if(!isAdmin) return;
+            const title = document.getElementById('input-title').value.trim() || '찬양 인도 매니저';
+            const fileInput = document.getElementById('input-logo-file');
+
+            localStorage.setItem('app-title', title);
+            document.getElementById('app-title').innerText = title;
+            document.title = title;
+
+            // 로고 이미지 파일 처리
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Data = e.target.result;
+                    localStorage.setItem('app-logo-image', base64Data);
+                    
+                    const logoText = document.getElementById('app-logo-text');
+                    const logoImg = document.getElementById('app-logo-img');
+                    logoImg.src = base64Data;
+                    logoImg.classList.remove('hidden');
+                    logoText.classList.add('hidden');
+                    
+                    closeHeaderEditModal();
+                };
+                reader.readAsDataURL(file);
+            } else {
+                closeHeaderEditModal();
+            }
+        }
+
+        function resetLogoImage() {
+            if(!isAdmin) return;
+            if(confirm('등록된 이미지 로고를 삭제하고 기본 이모지 로고로 되돌리시겠습니까?')) {
+                localStorage.removeItem('app-logo-image');
+                
+                const logoText = document.getElementById('app-logo-text');
+                const logoImg = document.getElementById('app-logo-img');
+                logoImg.src = '';
+                logoImg.classList.add('hidden');
+                logoText.classList.remove('hidden');
+                
+                closeHeaderEditModal();
+            }
+        }
+
+        /* --- [🗓️ 캘린더 & 다음 주 인도자 감지 계산] --- */
+        function initCalendarDate() {
+            const today = new Date();
+            currentYear = today.getFullYear();
+            currentMonth = today.getMonth();
+        }
+
+        function changeMonth(direction) {
+            currentMonth += direction;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            } else if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const titleElement = document.getElementById('calendar-month-title');
+            const daysContainer = document.getElementById('calendar-days');
+            
+            titleElement.innerText = `${currentYear}.${String(currentMonth + 1).padStart(2, '0')}`;
+            daysContainer.innerHTML = '';
+
+            const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+            const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            // 이전 달 빈칸 채우기
+            for (let i = 0; i < firstDayIndex; i++) {
+                daysContainer.innerHTML += `<div class="p-2 text-transparent">-</div>`;
+            }
+
+            // 이번 달 날짜 생성
+            for (let day = 1; day <= totalDays; day++) {
+                const dateString = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const hasEvent = setlists.find(set => set.date === dateString);
+                
+                let activeStyle = "bg-slate-800/40 border border-slate-700/30 text-slate-300";
+                let badge = "";
+
+                if (hasEvent) {
+                    activeStyle = "bg-blue-600/20 border-2 border-blue-500/80 text-white cursor-pointer hover:bg-blue-600/40 transition active:scale-95";
+                    badge = `<span class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-blue-400 rounded-full"></span>`;
+                }
+
+                daysContainer.innerHTML += `
+                    <div onclick="${hasEvent ? `selectAndLoadSetlist(${hasEvent.id})` : ''}" class="relative p-2 text-xs font-semibold rounded-xl flex flex-col items-center justify-center min-h-[40px] ${activeStyle}">
+                        <span>${day}</span>
+                        ${badge}
+                    </div>
+                `;
+            }
+        }
+
+        function calculateNextWeekLeader() {
+            const today = new Date();
+            // 콘티들을 다가올 날짜 순으로 정렬 (가장 이른 미래 일정 순)
+            const futureSets = setlists
+                .filter(set => new Date(set.date) >= today)
+                .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            const displayElWeb = document.getElementById('next-leader-name');
+            const displayElMobile = document.getElementById('next-leader-name-mobile');
+
+            if (futureSets.length > 0) {
+                // 오늘 이후에 가장 가까운 다음 예배 일정의 정보를 가져옵니다.
+                const nextSet = futureSets[0];
+                const infoText = `${nextSet.leader} (${nextSet.date.slice(5)})`;
+                displayElWeb.innerText = infoText;
+                displayElMobile.innerText = infoText;
+            } else {
+                displayElWeb.innerText = "미정";
+                displayElMobile.innerText = "미정";
+            }
+        }
+
+        /* --- [렌더링 통합 및 기본 기능] --- */
+        function renderAll() {
+            renderSongs();
+            renderSetlists();
+            renderCalendar();
+            calculateNextWeekLeader();
+            updateViewerDropdown();
+        }
+
+        function sync() {
+            localStorage.setItem('praise_songs_v7', JSON.stringify(songs));
+            localStorage.setItem('praise_sets_v7', JSON.stringify(setlists));
+            document.getElementById('song-count').innerText = `${songs.length}곡`;
+            renderAll();
+        }
+
+        function getYoutubeThumbnail(url) {
+            if (!url) return null;
+            let videoId = '';
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+            const match = url.match(regExp);
+            if (match && match[2].length === 11) {
+                videoId = match[2];
+                return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+            }
+            return null;
+        }
+
+        function updateViewerDropdown() {
+            const select = document.getElementById('viewer-setlist-select');
+            const currentValue = select.value;
+            const sortedSets = [...setlists].sort((a,b) => new Date(b.date) - new Date(a.date));
+            select.innerHTML = '<option value="">예배 일정 선택</option>' + 
+                sortedSets.map(set => `<option value="${set.id}" ${set.id == currentValue ? 'selected' : ''}>📅 ${set.date} (인도: ${set.leader})</option>`).join('');
+        }
+
+        function loadSetlistSheets(setlistId) {
+            const tabsContainer = document.getElementById('viewer-tabs');
+            const display = document.getElementById('viewer-display');
+
+            if (!setlistId) {
+                tabsContainer.classList.add('hidden');
+                display.innerHTML = `
+                    <p class="text-slate-400 text-xs text-center py-16">위의 [예배 일정 선택] 박스나 하단의 달력에서 날짜를 고르시면,<br>그날 콘티의 찬양 악보를 한 번에 넘겨보실 수 있습니다.</p>
+                `;
+                return;
+            }
+
+            const set = setlists.find(s => s.id == setlistId);
+            if (!set) return;
+
+            const targetSongs = set.songs.map(id => songs.find(s => s.id === id)).filter(Boolean);
+
+            if (targetSongs.length === 0) {
+                tabsContainer.classList.add('hidden');
+                display.innerHTML = `<p class="text-slate-500 text-xs text-center py-16">이 일정에 등록된 찬양 곡이 없습니다.</p>`;
+                return;
+            }
+
+            tabsContainer.classList.remove('hidden');
+            tabsContainer.innerHTML = targetSongs.map((song, index) => `
+                <button onclick="switchViewerTab(${song.id}, this)" class="viewer-tab-btn whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${index === 0 ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8]' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750'}">
+                    ${index + 1}. ${song.title} (${song.key})
+                </button>
+            `).join('');
+
+            renderTabSheet(targetSongs[0].id);
+        }
+
+        function switchViewerTab(songId, buttonElement) {
+            document.querySelectorAll('.viewer-tab-btn').forEach(btn => {
+                btn.className = "viewer-tab-btn whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750";
+            });
+            buttonElement.className = "viewer-tab-btn whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border bg-[#38bdf8] text-slate-950 border-[#38bdf8]";
+            renderTabSheet(songId);
+        }
+
+        function renderTabSheet(songId) {
+            const song = songs.find(s => s.id == songId);
+            const display = document.getElementById('viewer-display');
+            if(!song) return;
+
+            const transaction = db.transaction(["sheets"], "readonly");
+            const store = transaction.objectStore("sheets");
+            const request = store.get(Number(songId));
+
+            request.onsuccess = function(e) {
+                const result = e.target.result;
+                if (result && result.base64) {
+                    display.innerHTML = `
+                        <div class="text-center mb-3">
+                            <span class="text-xs font-bold text-slate-800 bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200">🎵 ${song.title} (${song.key} Key)</span>
+                        </div>
+                        <img src="${result.base64}" class="max-w-full max-h-[520px] object-contain rounded-xl shadow-sm border border-slate-100" alt="Sheet Music">
+                        <div class="mt-4 flex gap-2">
+                            <a href="${result.base64}" download="${song.title}_악보.jpg" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl border border-emerald-200 hover:bg-emerald-100 transition">💻 원본 다운로드</a>
+                        </div>
+                    `;
+                } else {
+                    display.innerHTML = `
+                        <div class="text-center py-16">
+                            <p class="text-slate-500 text-xs font-semibold mb-2">선택한 '${song.title}' 찬양에 첨부된 파일 악보가 없습니다.</p>
+                            <p class="text-[10px] text-amber-600 bg-amber-50 px-3 py-1.5 rounded-full border border-amber-100 inline-block">관리자에게 악보 연동을 요청해 주세요.</p>
+                        </div>
+                    `;
+                }
+            };
+        }
+
+        function openSetlistInViewer(setlistId, focusSongId) {
+            const select = document.getElementById('viewer-setlist-select');
+            select.value = setlistId;
+            loadSetlistSheets(setlistId);
+
+            setTimeout(() => {
+                const buttons = document.querySelectorAll('.viewer-tab-btn');
+                buttons.forEach(btn => {
+                    if (btn.getAttribute('onclick').includes(`switchViewerTab(${focusSongId}`)) {
+                        btn.click();
+                    }
+                });
+                document.getElementById('viewer-setlist-select').scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        }
+
+        function renderSongs() {
+            const list = document.getElementById('song-list');
+            if(!db || songs.length === 0) {
+                list.innerHTML = `<p class="text-slate-500 text-xs text-center py-8">등록된 찬양이 없습니다.</p>`;
+                return;
+            }
+            list.innerHTML = songs.map(s => {
+                const ytThumbnail = getYoutubeThumbnail(s.link);
+                return `
+                    <div class="p-3.5 bg-white text-slate-800 rounded-xl flex justify-between items-center border border-slate-200 shadow-sm transition hover:scale-[1.01]">
+                        <div class="flex items-center gap-3">
+                            <span class="font-mono text-[10px] font-bold text-slate-400 bg-slate-100 border px-1.5 py-0.5 rounded-md">ID ${s.id}</span>
+                            ${ytThumbnail ? `
+                                <a href="${s.link}" target="_blank" class="block w-14 h-10 rounded-md overflow-hidden relative border border-slate-200 bg-slate-100 flex-shrink-0 group" title="음원 듣기">
+                                    <img src="${ytThumbnail}" class="w-full h-full object-cover group-hover:scale-110 transition" alt="video thumbnail">
+                                    <span class="absolute inset-0 bg-black/20 flex items-center justify-center text-white text-[9px]">▶</span>
+                                </a>
+                            ` : ''}
+                            <div class="flex flex-col">
+                                <span class="font-bold text-slate-800 text-sm leading-tight">${s.title}</span>
+                                <div class="flex gap-2 mt-1">
+                                    ${s.link ? `<a href="${s.link}" target="_blank" class="text-[10px] text-blue-600 hover:underline font-medium">🎬 유튜브 듣기</a>` : ''}
+                                    <span class="text-[10px] ${s.hasSheet ? 'text-emerald-600 font-bold' : 'text-slate-400'}">${s.hasSheet ? '📄 악보 연동됨' : '📄 악보 없음'}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="flex flex-col items-end gap-1">
+                                <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold rounded-md border border-blue-100">${s.key} Key</span>
+                                <span class="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] rounded-md">${s.tempo}</span>
+                            </div>
+                            
+                            ${isAdmin ? `
+                            <div class="flex items-center gap-1 ml-1">
+                                <button onclick="openEditModal(${s.id})" class="text-xs text-slate-400 hover:text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition" title="수정">✏️</button>
+                                <button onclick="deleteSong(${s.id})" class="text-xs text-slate-400 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition" title="삭제">✕</button>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSetlists() {
+            const latestContainer = document.getElementById('latest-setlist-container');
+            const historyContainer = document.getElementById('setlist-history-list');
+
+            if(setlists.length === 0) {
+                latestContainer.innerHTML = `<p class="text-slate-500 text-xs text-center py-12 border border-dashed border-slate-700 rounded-xl">등록된 예배 콘티가 없습니다.</p>`;
+                historyContainer.innerHTML = `<p class="text-slate-500 text-xs text-center py-4">히스토리가 비어있습니다.</p>`;
+                return;
+            }
+
+            const sortedSets = [...setlists].sort((a,b) => new Date(b.date) - new Date(a.date));
+            const latestSet = sortedSets[0];
+            const latestSongs = latestSet.songs.map(id => songs.find(s => s.id === id)).filter(Boolean);
+
+            latestContainer.innerHTML = `
+                <div class="p-5 border border-slate-200 rounded-2xl bg-white text-slate-800 shadow-md">
+                    <div class="flex justify-between items-start border-b border-slate-100 pb-3.5 mb-3.5">
+                        <div>
+                            <span class="text-slate-400 text-[9px] font-bold uppercase tracking-widest block mb-0.5">LATEST SETLIST</span>
+                            <span class="font-extrabold text-slate-900 text-base">📅 ${latestSet.date}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-100 font-bold px-3 py-1.5 rounded-lg">인도: ${latestSet.leader}</span>
+                            ${isAdmin ? `
+                            <button onclick="deleteSetlist(${latestSet.id})" class="text-slate-400 hover:text-red-500 p-1.5 rounded-lg text-sm transition">✕</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                        ${latestSongs.map((song, idx) => {
+                            const ytThumbnail = getYoutubeThumbnail(song.link);
+                            return `
+                                <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-150">
+                                    ${ytThumbnail ? `
+                                        <a href="${song.link}" target="_blank" class="block w-16 h-11 rounded-lg overflow-hidden relative border border-slate-200 bg-white flex-shrink-0">
+                                            <img src="${ytThumbnail}" class="w-full h-full object-cover" alt="thumbnail">
+                                            <span class="absolute inset-0 bg-black/10 flex items-center justify-center text-white text-[9px]">▶</span>
+                                        </a>
+                                    ` : '<div class="w-16 h-11 bg-slate-200 rounded-lg flex items-center justify-center text-xs text-slate-400">No Link</div>'}
+                                    <div class="flex flex-col min-w-0">
+                                        <span class="text-xs font-bold text-slate-800 truncate">${idx + 1}. ${song.title}</span>
+                                        <div class="flex gap-2 mt-0.5 items-center">
+                                            <span class="text-[10px] text-blue-600 font-bold">${song.key} Key</span>
+                                            <button onclick="openSetlistInViewer(${latestSet.id}, ${song.id})" class="text-[9px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded hover:bg-emerald-100 font-bold">📄 악보 열기</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    ${latestSet.memo ? `
+                        <div class="bg-amber-500/5 border border-amber-500/10 rounded-xl p-3">
+                            <p class="text-xs text-slate-600 leading-relaxed"><span class="font-bold text-amber-700">💡 메모:</span> ${latestSet.memo}</p>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            const historySets = sortedSets.slice(1);
+            if (historySets.length === 0) {
+                historyContainer.innerHTML = `<p class="text-slate-500 text-xs text-center py-4">이전 예배 히스토리가 아직 없습니다.</p>`;
+            } else {
+                historyContainer.innerHTML = historySets.map(set => {
+                    const setSongs = set.songs.map(id => songs.find(s => s.id === id)).filter(Boolean);
+                    const songTitles = setSongs.map(s => s.title).join(', ');
+                    return `
+                        <div class="p-3.5 bg-slate-800/40 border border-slate-700/30 rounded-xl flex flex-col sm:flex-row justify-between sm:items-center gap-2 hover:bg-slate-800 transition">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs font-bold text-white">📅 ${set.date}</span>
+                                    <span class="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded">인도: ${set.leader}</span>
+                                </div>
+                                <p class="text-xs text-slate-400 truncate max-w-sm">🎵 ${songTitles || '지정된 곡 없음'}</p>
+                            </div>
+                            <div class="flex items-center gap-2 flex-shrink-0 self-end sm:self-auto">
+                                <button onclick="selectAndLoadSetlist(${set.id})" class="text-[11px] bg-[#38bdf8]/10 text-[#38bdf8] border border-[#38bdf8]/20 px-2.5 py-1 rounded-lg hover:bg-[#38bdf8]/20 transition font-semibold">📄 이 일정 악보 열기</button>
+                                ${isAdmin ? `
+                                <button onclick="deleteSetlist(${set.id})" class="text-slate-400 hover:text-red-500 p-1.5 transition text-xs">✕</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function selectAndLoadSetlist(setlistId) {
+            const select = document.getElementById('viewer-setlist-select');
+            select.value = setlistId;
+            loadSetlistSheets(setlistId);
+            document.getElementById('viewer-setlist-select').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        /* ---------------- [수정 모달 기능] ---------------- */
+        function openEditModal(id) {
+            if(!isAdmin) return;
+            const song = songs.find(s => s.id === id);
+            if (!song) return;
+
+            document.getElementById('edit-song-id').value = song.id;
+            document.getElementById('edit-song-title').value = song.title;
+            document.getElementById('edit-song-key').value = song.key;
+            document.getElementById('edit-song-tempo').value = song.tempo;
+            document.getElementById('edit-song-link').value = song.link || '';
+            document.getElementById('edit-song-file').value = '';
+
+            const statusBox = document.getElementById('edit-file-status');
+            if (song.hasSheet) {
+                statusBox.classList.remove('hidden');
+            } else {
+                statusBox.classList.add('hidden');
+            }
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function deleteOnlySheet() {
+            if(!isAdmin) return;
+            const id = Number(document.getElementById('edit-song-id').value);
+            if(confirm('이 찬양에 등록된 악보 이미지 파일만 삭제하시겠습니까?')) {
+                const transaction = db.transaction(["sheets"], "readwrite");
+                const store = transaction.objectStore("sheets");
+                store.delete(id);
+
+                const song = songs.find(s => s.id === id);
+                if (song) song.hasSheet = false;
+
+                document.getElementById('edit-file-status').classList.add('hidden');
+                sync();
+                
+                const activeSetlistId = document.getElementById('viewer-setlist-select').value;
+                if(activeSetlistId) loadSetlistSheets(activeSetlistId);
+            }
+        }
+
+        function saveSongEdit() {
+            if(!isAdmin) return;
+            const id = Number(document.getElementById('edit-song-id').value);
+            const title = document.getElementById('edit-song-title').value.trim();
+            const key = document.getElementById('edit-song-key').value.trim() || 'C';
+            const tempo = document.getElementById('edit-song-tempo').value.trim() || '미지정';
+            const link = document.getElementById('edit-song-link').value.trim();
+            const fileInput = document.getElementById('edit-song-file');
+
+            if (!title) {
+                alert('찬양 제목은 비워둘 수 없습니다.');
+                return;
+            }
+
+            const songIndex = songs.findIndex(s => s.id === id);
+            if (songIndex === -1) return;
+
+            const hasNewFile = fileInput.files.length > 0;
+
+            if (hasNewFile) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Data = e.target.result;
+                    const transaction = db.transaction(["sheets"], "readwrite");
+                    const store = transaction.objectStore("sheets");
+                    store.put({ id: id, base64: base64Data });
+
+                    songs[songIndex] = { ...songs[songIndex], title, key, tempo, link, hasSheet: true };
+                    finishSongEdit();
+                };
+                reader.readAsDataURL(file);
+            } else {
+                const existingHasSheet = songs[songIndex].hasSheet;
+                songs[songIndex] = { ...songs[songIndex], title, key, tempo, link, hasSheet: existingHasSheet };
+                finishSongEdit();
+            }
+        }
+
+        function finishSongEdit() {
+            sync();
+            closeEditModal();
+
+            const activeSetlistId = document.getElementById('viewer-setlist-select').value;
+            if(activeSetlistId) {
+                loadSetlistSheets(activeSetlistId);
+            }
+        }
+
+        function deleteSong(id) {
+            if(!isAdmin) return;
+            if(confirm('정말 이 곡을 삭제하시겠습니까?')) {
+                songs = songs.filter(s => s.id !== id);
+                
+                const transaction = db.transaction(["sheets"], "readwrite");
+                const store = transaction.objectStore("sheets");
+                store.delete(id);
+
+                sync();
+                loadSetlistSheets(document.getElementById('viewer-setlist-select').value);
+            }
+        }
+
+        function deleteSetlist(id) {
+            if(!isAdmin) return;
+            if(confirm('이 콘티 일정을 삭제하시겠습니까?')) {
+                setlists = setlists.filter(set => set.id !== id);
+                sync();
+                if(document.getElementById('viewer-setlist-select').value == id) {
+                    loadSetlistSheets('');
+                }
+            }
+        }
+
+        function addSong() {
+            if(!isAdmin) return;
+            const title = document.getElementById('song-title').value.trim();
+            const key = document.getElementById('song-key').value.trim() || 'C';
+            const tempo = document.getElementById('song-tempo').value.trim() || '미지정';
+            const link = document.getElementById('song-link').value.trim();
+            const fileInput = document.getElementById('song-file');
+
+            if(!title) {
+                alert('찬양 제목을 적어주세요.');
+                return;
+            }
+
+            const nextId = songs.length > 0 ? Math.max(...songs.map(s => s.id)) + 1 : 1;
+            const hasSheet = fileInput.files.length > 0;
+
+            if (hasSheet) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Data = e.target.result;
+                    const transaction = db.transaction(["sheets"], "readwrite");
+                    const store = transaction.objectStore("sheets");
+                    store.put({ id: nextId, base64: base64Data });
+
+                    songs.push({ id: nextId, title, key, tempo, link, hasSheet: true });
+                    finishAddingSong();
+                };
+                reader.readAsDataURL(file);
+            } else {
+                songs.push({ id: nextId, title, key, tempo, link, hasSheet: false });
+                finishAddingSong();
+            }
+        }
+
+        function finishAddingSong() {
+            sync();
+            document.getElementById('song-title').value = '';
+            document.getElementById('song-key').value = '';
+            document.getElementById('song-tempo').value = '';
+            document.getElementById('song-link').value = '';
+            document.getElementById('song-file').value = '';
+        }
+
+        function addSetlist() {
+            if(!isAdmin) return;
+            const date = document.getElementById('set-date').value;
+            const leader = document.getElementById('set-leader').value.trim();
+            const songsInput = document.getElementById('set-songs').value.trim();
+            const memo = document.getElementById('set-memo').value.trim();
+
+            if(!date || !leader) {
+                alert('날짜와 인도자명을 선택해 주세요.');
+                return;
+            }
+
+            const targetIds = songsInput.split(',')
+                                       .map(num => parseInt(num.trim()))
+                                       .filter(n => !isNaN(n));
+
+            if(targetIds.length === 0) {
+                alert('콘티에 배정할 찬양의 ID를 하나 이상 입력해 주세요.');
+                return;
+            }
+
+            const nextId = setlists.length > 0 ? Math.max(...setlists.map(s => s.id)) + 1 : 1;
+            setlists.push({ id: nextId, date, leader, songs: targetIds, memo });
+            sync();
+
+            document.getElementById('set-date').value = '';
+            document.getElementById('set-leader').value = '';
+            document.getElementById('set-songs').value = '';
+            document.getElementById('set-memo').value = '';
+        }
+    </script>
+</body>
+</html>
